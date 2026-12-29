@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scanner Absensi</title>
+<style>
+  body{font-family:sans-serif;max-width:420px;margin:auto;padding:16px;text-align:center}
+  input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;font-size:16px}
+  #hasil{padding:12px;font-weight:bold}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+<h3>Scanner Absensi</h3>
+<div id="login">
+  <input id="user" placeholder="Username">
+  <input id="pass" type="password" placeholder="Password">
+  <button id="masuk">Masuk</button>
+</div>
+<div id="reader"></div>
+<div id="hasil"></div>
+
+<script>
+// GANTI dengan URL Web App Anda (berakhiran /exec)
+const API = 'https://script.google.com/macros/s/AKfycbwP9_t6avSlKP_UyMOXEfF_oTtXMc81DKQjWhDjI9MBxHjBpxheDuzhy97y5cIT9cxE/exec';
+const $ = id => document.getElementById(id);
+let token = sessionStorage.getItem('token');
+let sibuk = false;
+let kamera = null;
+
+async function kirim(data) {
+  // tanpa header khusus agar tidak diblokir CORS
+  const res = await fetch(API, { method: 'POST', body: JSON.stringify(data) });
+  return res.json();
+}
+
+async function mulai() {
+  $('login').style.display = 'none';
+  try {
+    kamera = new Html5Qrcode('reader');
+    await kamera.start({ facingMode: 'environment' }, { fps: 10, qrbox: 250 }, baca);
+  } catch (e) {
+    $('hasil').textContent = 'Kamera gagal: ' + e;
+  }
+}
+
+async function baca(nisn) {
+  if (sibuk) return;
+  sibuk = true;
+  $('hasil').textContent = 'Memproses...';
+  try {
+    const r = await kirim({ aksi: 'scan', token, nisn });
+    $('hasil').textContent = (r.nama ? r.nama + ' - ' : '') + r.message;
+    $('hasil').style.color = r.success ? 'green' : 'red';
+    if (r.logout) {
+      sessionStorage.removeItem('token');
+      setTimeout(() => location.reload(), 2000);
+    }
+  } catch (e) {
+    $('hasil').textContent = 'Koneksi gagal, coba lagi.';
+  }
+  setTimeout(() => sibuk = false, 3000);
+}
+
+$('masuk').onclick = async () => {
+  $('hasil').textContent = 'Masuk...';
+  try {
+    const r = await kirim({ aksi: 'login', username: $('user').value, password: $('pass').value });
+    if (!r.success) return $('hasil').textContent = r.message;
+    token = r.token;
+    sessionStorage.setItem('token', token);
+    $('hasil').textContent = '';
+    mulai();
+  } catch (e) {
+    $('hasil').textContent = 'Tidak bisa terhubung. Periksa URL dan akses deployment.';
+  }
+};
+
+if (token) mulai();
+</script>
+</body>
+</html>
