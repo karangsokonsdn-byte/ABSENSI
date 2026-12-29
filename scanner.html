@@ -19,6 +19,7 @@
   <button id="masuk">Masuk</button>
 </div>
 <div id="reader"></div>
+<button id="ganti" style="display:none">Ganti Kamera (Depan/Belakang)</button>
 <div id="hasil"></div>
 
 <script>
@@ -28,6 +29,7 @@ const $ = id => document.getElementById(id);
 let token = sessionStorage.getItem('token');
 let sibuk = false;
 let kamera = null;
+let arah = 'environment'; // environment = belakang, user = depan
 
 async function kirim(data) {
   // tanpa header khusus agar tidak diblokir CORS
@@ -35,15 +37,32 @@ async function kirim(data) {
   return res.json();
 }
 
+async function nyalakan() {
+  await kamera.start({ facingMode: arah }, { fps: 10, qrbox: 250 }, baca);
+}
+
 async function mulai() {
   $('login').style.display = 'none';
+  $('ganti').style.display = 'block';
   try {
     kamera = new Html5Qrcode('reader');
-    await kamera.start({ facingMode: 'environment' }, { fps: 10, qrbox: 250 }, baca);
+    await nyalakan();
   } catch (e) {
     $('hasil').textContent = 'Kamera gagal: ' + e;
   }
 }
+
+$('ganti').onclick = async () => {
+  $('ganti').disabled = true;
+  try {
+    if (kamera.isScanning) await kamera.stop();
+    arah = arah === 'environment' ? 'user' : 'environment';
+    await nyalakan();
+  } catch (e) {
+    $('hasil').textContent = 'Kamera gagal: ' + e;
+  }
+  $('ganti').disabled = false;
+};
 
 async function baca(nisn) {
   if (sibuk) return;
