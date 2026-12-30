@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan QR Tabungan</title>
+<style>body{margin:0;background:#0f3d2c;color:#fff;font:16px system-ui,sans-serif;text-align:center;padding:14px}
+video{width:100%;max-width:480px;max-height:65vh;background:#000;border-radius:16px;border:3px solid #e9b63c}
+button{border:0;border-radius:10px;padding:13px 18px;margin:5px;font:700 15px system-ui;background:#fff;color:#0f3d2c}button.aktif{background:#e9b63c}</style></head>
+<body><h3>Arahkan QR siswa ke kamera</h3>
+<video id="v" playsinline muted autoplay></video><p id="info"></p>
+<button id="environment" onclick="mulai('environment')">Kamera belakang</button><button id="user" onclick="mulai('user')">Kamera depan</button><button onclick="window.close()">Tutup</button>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+const v=document.getElementById('v'),info=document.getElementById('info'),c=document.createElement('canvas');
+let aliran,selesai=false,urutan=0;
+async function mulai(arah){
+  const ini=++urutan;
+  if(aliran)aliran.getTracks().forEach(t=>t.stop());
+  for(const id of ['environment','user'])document.getElementById(id).className=id===arah?'aktif':'';
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:arah}});
+    if(ini!==urutan)return s.getTracks().forEach(t=>t.stop());
+    aliran=s;v.srcObject=s;info.textContent='';
+  }catch(e){info.textContent='Kamera tidak bisa dibuka. Izinkan akses kamera di browser.'}
+}
+function baca(){
+  if(selesai)return;
+  if(v.videoWidth){
+    c.width=v.videoWidth;c.height=v.videoHeight;
+    const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0);
+    const r=window.jsQR&&jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+    if(r&&r.data){
+      if(!window.opener){info.textContent='Buka scanner dari aplikasi tabungan.';}
+      else{selesai=true;window.opener.postMessage({qrTabungan:r.data},'*');aliran.getTracks().forEach(t=>t.stop());info.textContent='Terbaca: '+r.data;setTimeout(()=>window.close(),500);return}
+    }
+  }
+  setTimeout(baca,200);
+}
+mulai('environment');baca();
+</script></body></html>
