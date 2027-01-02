@@ -1,0 +1,13 @@
+{
+  "name": "SPK DigiSchool",
+  "short_name": "SPK",
+  "id": "./spk.html",
+  "start_url": "./spk.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0b2545",
+  "icons": [
+    { "src": "spk-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "spk-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
