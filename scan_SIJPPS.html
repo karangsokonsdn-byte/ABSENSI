@@ -39,6 +39,8 @@
   body.penuh #reader video{width:100%!important;height:auto!important;max-height:100vh;object-fit:contain}
   body.penuh #hasil{position:fixed;top:12px;left:12px;right:12px;margin:0;background:#fffffff2;font-size:20px;z-index:10}
   body.penuh #ganti{position:fixed;right:12px;bottom:76px;width:auto;margin:0;padding:10px 16px;z-index:10}
+  #proses:empty{display:none}
+  body.penuh #proses{position:fixed;left:12px;bottom:76px;padding:10px 14px;border-radius:12px;background:#f4b929;color:#3b2600;font-weight:700;z-index:10}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 </head>
@@ -58,6 +60,7 @@
   <button id="masuk">Masuk</button>
 </div>
 <div id="reader"></div>
+<div id="proses" aria-live="polite"></div>
 <button id="ganti" style="display:none">Ganti Kamera (Depan/Belakang)</button>
 <div id="hasil" aria-live="polite"></div>
 </div>
@@ -113,22 +116,37 @@ $('ganti').onclick = async () => {
   $('ganti').disabled = false;
 };
 
+// kartu berikutnya tidak perlu menunggu server
+const terakhir = {};   // kartu yang sama diabaikan 10 detik
+let antre = 0, jeda = 0;
+
+function tampil(teks, warna) {
+  $('hasil').textContent = teks;
+  $('hasil').style.color = warna;
+}
+
 async function baca(nisn) {
-  if (sibuk) return;
-  sibuk = true;
-  $('hasil').textContent = 'Memproses...';
+  const kini = Date.now();
+  if (kini < jeda || kini - (terakhir[nisn] || 0) < 10000) return;
+  terakhir[nisn] = kini;
+  jeda = kini + 700;
+  antre++;
+  if (window.bip) window.bip();          // tanda kartu sudah terbaca
+  $('proses').textContent = 'Menyimpan ' + antre + ' kartu...';
   try {
     const r = await kirim({ aksi: 'scan', token, nisn });
-    $('hasil').textContent = (r.nama ? r.nama + ' - ' : '') + r.message;
-    $('hasil').style.color = r.success ? 'green' : 'red';
+    tampil((r.nama ? r.nama + ' - ' : '') + r.message, r.success ? 'green' : 'red');
+    if (!r.success) delete terakhir[nisn];
     if (r.logout) {
       sessionStorage.removeItem('token');
       setTimeout(() => location.reload(), 2000);
     }
   } catch (e) {
-    $('hasil').textContent = 'Koneksi gagal, coba lagi.';
+    delete terakhir[nisn];
+    tampil('Koneksi gagal, scan ulang kartu ' + nisn.replace(/^ABSEN:/i, ''), 'red');
   }
-  setTimeout(() => sibuk = false, 3000);
+  antre--;
+  $('proses').textContent = antre ? 'Menyimpan ' + antre + ' kartu...' : '';
 }
 
 $('masuk').onclick = async () => {
@@ -185,6 +203,8 @@ if (token) mulai();
     u.lang = 'id-ID';
     speechSynthesis.speak(u);
   }
+
+  window.bip = () => { nada(1000, 0, 0.08); if (navigator.vibrate) navigator.vibrate(60); };
 
   const hasil = document.getElementById('hasil');
   new MutationObserver(() => {
