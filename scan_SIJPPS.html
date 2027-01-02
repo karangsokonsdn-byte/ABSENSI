@@ -151,7 +151,7 @@ if (token) mulai();
     const Ctx = window.AudioContext || window.webkitAudioContext;
     audio = audio || new Ctx();
     await audio.resume();
-    if (tombol.isConnected) { tombol.remove(); nada(880, 0, 0.15); }
+    if (tombol.isConnected) { tombol.remove(); ucap('Suara aktif'); }
   });
 
   function nada(frekuensi, mulai, lama, jenis = 'sine') {
@@ -166,6 +166,15 @@ if (token) mulai();
     o.stop(t + lama);
   }
 
+  // ucapan suara bahasa Indonesia
+  function ucap(kata) {
+    if (!audio || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(kata);
+    u.lang = 'id-ID';
+    speechSynthesis.speak(u);
+  }
+
   const hasil = document.getElementById('hasil');
   new MutationObserver(() => {
     const teks = hasil.textContent;
@@ -178,6 +187,14 @@ if (token) mulai();
       nada(880, 0, 0.15);
       nada(1320, 0.15, 0.3);
     }
+    let kata = '';
+    if (gagal) kata = 'Gagal';
+    else if (hasil.style.color !== 'green') return;
+    else if (/sudah absen/i.test(teks)) kata = 'Sudah absen';
+    else if (/pulang pukul/i.test(teks)) kata = 'Selesai';
+    else if (/terlambat/i.test(teks)) kata = 'Hadir, terlambat';
+    else kata = 'Hadir';
+    setTimeout(() => ucap(kata), gagal ? 700 : 450);
     if (navigator.vibrate) navigator.vibrate(gagal ? [200, 100, 200] : 150);
   }).observe(hasil, { childList: true, characterData: true, subtree: true });
 })();
