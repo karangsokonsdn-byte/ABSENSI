@@ -136,5 +136,51 @@ $('masuk').onclick = async () => {
 
 if (token) mulai();
 </script>
+<script>
+/* Bunyi scan: berhasil = "ting" naik, gagal = dua nada rendah */
+(() => {
+  let audio = null;
+  const tombol = document.createElement('button');
+  tombol.type = 'button';
+  tombol.textContent = '🔊 Ketuk untuk mengaktifkan suara';
+  tombol.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;padding:12px 20px;border:0;border-radius:999px;background:#0f766e;color:#fff;font:bold 15px sans-serif;white-space:nowrap';
+  document.body.appendChild(tombol);
+
+  // browser hanya mengizinkan suara setelah halaman disentuh
+  document.addEventListener('click', async () => {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    audio = audio || new Ctx();
+    await audio.resume();
+    if (tombol.isConnected) { tombol.remove(); nada(880, 0, 0.15); }
+  });
+
+  function nada(frekuensi, mulai, lama, jenis = 'sine') {
+    if (!audio) return;
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + mulai;
+    o.type = jenis;
+    o.frequency.value = frekuensi;
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.01, t + lama);
+    o.connect(g).connect(audio.destination);
+    o.start(t);
+    o.stop(t + lama);
+  }
+
+  const hasil = document.getElementById('hasil');
+  new MutationObserver(() => {
+    const teks = hasil.textContent;
+    if (!teks || teks.startsWith('Memproses') || teks.startsWith('Masuk')) return;
+    const gagal = /gagal|tidak bisa/i.test(teks) || hasil.style.color === 'red';
+    if (gagal) {
+      nada(220, 0, 0.25, 'square');
+      nada(180, 0.3, 0.35, 'square');
+    } else if (hasil.style.color === 'green') {
+      nada(880, 0, 0.15);
+      nada(1320, 0.15, 0.3);
+    }
+    if (navigator.vibrate) navigator.vibrate(gagal ? [200, 100, 200] : 150);
+  }).observe(hasil, { childList: true, characterData: true, subtree: true });
+})();
+</script>
 </body>
 </html>
